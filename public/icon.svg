@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Mizaan Group">
+  <rect width="64" height="64" rx="14" fill="#101010"/>
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#D9B66F" stroke-opacity="0.28"/>
+  <g transform="translate(12 10)" fill="none" stroke="#D9B66F" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 39V11.5L14 22.5 20 5l6 17.5 10-11V39" stroke-width="2.4"/>
+    <path d="M4 39h32" stroke-width="1" opacity="0.45"/>
+    <path d="M13 39V29.5l7-9 7 9V39" stroke-width="1" opacity="0.38"/>
+  </g>
+</svg>
