@@ -20,6 +20,7 @@ This guide covers deployment from GitHub only. Do not use the static `public_htm
 | Rendering mode | Next.js server mode |
 | Production build | `next build --webpack` |
 | Next config | `next.config.mjs` |
+| CSS pipeline | Tailwind CSS v4 via `@tailwindcss/postcss` (`postcss.config.mjs`) |
 | Package manager | npm with committed `package-lock.json` |
 | Node requirement | `>=20.9.0` |
 | Recommended Hostinger Node | **22.x LTS** |
@@ -36,12 +37,6 @@ const nextConfig = {
   partialPrefetching: true,
   turbopack: {
     root: process.cwd(),
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
   },
 };
 
@@ -50,7 +45,21 @@ export default nextConfig;
 
 The config exports a plain object. This matters for Hostinger, which wraps the config to add `output: "standalone"`.
 
-### Why webpack
+### `postcss.config.mjs`
+
+Tailwind CSS v4 is compiled by the official PostCSS plugin:
+
+```js
+export default {
+  plugins: {
+    "@tailwindcss/postcss": {},
+  },
+};
+```
+
+`@tailwindcss/postcss` must be installed as a devDependency and must match the installed `tailwindcss` version (`4.3.3`). The PostCSS pipeline runs under both the webpack and Turbopack builds, so it is the single source of truth for CSS compilation.
+
+### Why webpack and how Tailwind compiles
 
 `package.json` uses:
 
@@ -58,7 +67,9 @@ The config exports a plain object. This matters for Hostinger, which wraps the c
 "build": "next build --webpack"
 ```
 
-Hostinger therefore runs a webpack production build rather than Turbopack. The existing Turbopack configuration remains valid for local development and CSS handling.
+Hostinger therefore runs a webpack production build rather than Turbopack. Under webpack, `turbopack.rules` CSS loaders are **not** applied. Tailwind is therefore integrated through PostCSS (`@tailwindcss/postcss`), which webpack does run.
+
+A webpack build is only production-ready when the Tailwind PostCSS plugin is present. Without it, Next.js merely inlines Tailwind's raw source files: the `@layer utilities{@tailwind utilities}` directive is left unprocessed, the full default theme is emitted, and no utility classes are generated. The site then renders unstyled.
 
 ---
 
@@ -73,6 +84,7 @@ Verified successfully:
 - `npm run typecheck`
 - `npm run build` → `next build --webpack`
 - **27 routes generated**
+- Tailwind utilities compiled by `@tailwindcss/postcss`: `.flex`, `.grid`, `.text-gold` and `.bg-ink` present, with no unprocessed `@tailwind utilities` directive
 
 ### Hostinger standalone output
 
@@ -81,7 +93,7 @@ Hostinger automatically applies `output: "standalone"` to Next.js projects befor
 - `.next/standalone/server.js` generated
 - Standalone server started successfully
 - **22/22 public URLs returned HTTP 200**
-- Production CSS served successfully with brand styles present
+- Production CSS compiled with Tailwind utilities (utility classes present; responsive and layout utilities generated)
 
 ### Node.js 22
 
@@ -397,7 +409,7 @@ If the site is down and a rebuild is slow:
 | `package.json file not found` | Root directory points at a folder above/below the app, or a nested ZIP was used | Set root directory to `/` or the repository root. GitHub deployment must read `package.json` at the repository root. |
 | Next config loading error | Duplicate or generated config file present | Keep only `next.config.mjs`. Delete generated `*.next.config.ts` files from the Hostinger app root and redeploy. |
 | Build uses wrong runtime | Node 18 selected | Set Node.js version to **22.x LTS**. |
-| CSS is missing or unstyled | Dependency install incomplete or build not using webpack | Run `npm ci`; confirm the build command is `npm run build` and the script is `next build --webpack`. |
+| CSS is missing or unstyled | Tailwind PostCSS plugin not running (missing `postcss.config.mjs` or `@tailwindcss/postcss`), so `@tailwind utilities` is left unprocessed and no utility classes are generated | Run `npm ci`; confirm `postcss.config.mjs` registers `@tailwindcss/postcss` and that `@tailwindcss/postcss` is installed at the same version as `tailwindcss`; confirm the built CSS contains `.flex{` and no literal `@tailwind utilities`. |
 | `next-env.d.ts` missing locally | Generated file was cleaned | Run `npm run typecheck` or `npm run build`; Next regenerates it. |
 | Standalone server missing | Config exports a function or Next version is too old | Keep `next.config.mjs` exporting an object. Hostinger adds `output: "standalone"` automatically. |
 | App crashes after a green build | Port or environment mismatch | Use `$PORT` if a start command is required; verify `NEXT_PUBLIC_SITE_URL` in hPanel. |
@@ -412,11 +424,12 @@ If the site is down and a rebuild is slow:
 - Branch: `main`
 - Commit: `5d15626887a67cc73c0a4bef132fbe8c07baf6e2`
 - Build command: `next build --webpack`
+- CSS pipeline: Tailwind CSS v4 via `@tailwindcss/postcss`
 - Node verification: **v22.23.5**
 - Routes: **27**
 - Standalone output: verified
 - Public route smoke test: **22/22 HTTP 200**
-- Production CSS: verified
+- Production CSS: compiled utilities verified (`.flex`, `.grid`, `.text-gold`, `.bg-ink`; no unprocessed `@tailwind utilities`)
 - Tracked files: **99**
 - Secrets or environment files committed: **none**
 
